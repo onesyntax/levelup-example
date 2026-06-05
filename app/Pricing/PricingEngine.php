@@ -2,37 +2,36 @@
 
 namespace App\Pricing;
 
-use DateTimeImmutable;
-
 class PricingEngine
 {
     public function priceFor(Cart $cart, ?string $couponCode = null): PriceBreakdown
     {
         $subtotal = $cart->subtotalCents();
+
+        $coupon = Coupon::fromCode($couponCode);
+        $coupon = ($coupon !== null && ! $coupon->isExpired()) ? $coupon : null;
+
+        $discount = $this->discountCents($cart, $subtotal, $coupon);
+        $shipping = $this->shippingCents($subtotal, $coupon);
+
+        // NOTE: the discount is never clamped, so a large flat coupon on a small
+        // cart can push the total below zero, and stacked discounts can exceed
+        // the intended 50% ceiling.
+        $total = $subtotal - $discount + $shipping;
+
+        return new PriceBreakdown($subtotal, $discount, $shipping, $total);
+    }
+
+    private function discountCents(Cart $cart, int $subtotal, ?Coupon $coupon): int
+    {
         $discount = 0;
 
-        // Volume discount tiers, applied to the subtotal.
-        if ($subtotal >= 100000) {
-            $points = 15;
-            $amount = $subtotal * $points;
-            $amount = $amount / 100;
-            $cents = (int) round($amount);
-            $discount = $discount + $cents;
-        } elseif ($subtotal >= 50000) {
-            $points = 10;
-            $amount = $subtotal * $points;
-            $amount = $amount / 100;
-            $cents = (int) round($amount);
-            $discount = $discount + $cents;
-        } elseif ($subtotal >= 10000) {
-            $points = 5;
-            $amount = $subtotal * $points;
-            $amount = $amount / 100;
-            $cents = (int) round($amount);
-            $discount = $discount + $cents;
-        }
+        $points = $this->volumeRate($subtotal);
+        $amount = $subtotal * $points;
+        $amount = $amount / 100;
+        $cents = (int) round($amount);
+        $discount = $discount + $cents;
 
-        // VIP customers get an extra 5% off the subtotal.
         if ($cart->customerType === CustomerType::Vip) {
             $points = 5;
             $amount = $subtotal * $points;
@@ -41,33 +40,59 @@ class PricingEngine
             $discount = $discount + $cents;
         }
 
-        // Shipping is a flat fee, waived for large orders.
-        $shipping = 700;
+        $discount = $discount + $this->couponDiscountCents($coupon, $subtotal);
+
+        return $discount;
+    }
+
+    private function volumeRate(int $subtotal): int
+    {
         if ($subtotal >= 100000) {
-            $shipping = 0;
+            return 15;
         }
 
-        // Apply a coupon code, if one was supplied and is still valid.
-        $coupon = Coupon::fromCode($couponCode);
-        if ($coupon !== null && ! ($coupon->expiresAt !== null && $coupon->expiresAt < new DateTimeImmutable)) {
-            if ($coupon->kind === CouponKind::Percent) {
-                $points = $coupon->value;
-                $amount = $subtotal * $points;
-                $amount = $amount / 100;
-                $cents = (int) round($amount);
-                $discount = $discount + $cents;
-            } elseif ($coupon->kind === CouponKind::Flat) {
-                $discount = $discount + $coupon->value;
-            } elseif ($coupon->kind === CouponKind::FreeShipping) {
-                $shipping = 0;
-            }
+        if ($subtotal >= 50000) {
+            return 10;
         }
 
-        // NOTE: the discount is never clamped, so a large flat coupon on a small
-        // cart can push the total below zero, and stacked discounts can exceed
-        // the intended 50% ceiling.
-        $total = $subtotal - $discount + $shipping;
+        if ($subtotal >= 10000) {
+            return 5;
+        }
 
-        return new PriceBreakdown($subtotal, $discount, $shipping, $total);
+        return 0;
+    }
+
+    private function couponDiscountCents(?Coupon $coupon, int $subtotal): int
+    {
+        if ($coupon === null) {
+            return 0;
+        }
+
+        if ($coupon->kind === CouponKind::Flat) {
+            return $coupon->value;
+        }
+
+        if ($coupon->kind === CouponKind::Percent) {
+            $points = $coupon->value;
+            $amount = $subtotal * $points;
+            $amount = $amount / 100;
+
+            return (int) round($amount);
+        }
+
+        return 0;
+    }
+
+    private function shippingCents(int $subtotal, ?Coupon $coupon): int
+    {
+        if ($coupon !== null && $coupon->kind === CouponKind::FreeShipping) {
+            return 0;
+        }
+
+        if ($subtotal >= 100000) {
+            return 0;
+        }
+
+        return 700;
     }
 }

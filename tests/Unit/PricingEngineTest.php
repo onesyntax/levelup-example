@@ -3,14 +3,15 @@
 use App\Pricing\Cart;
 use App\Pricing\CustomerType;
 use App\Pricing\LineItem;
+use App\Pricing\PriceBreakdown;
 use App\Pricing\PricingEngine;
 
 /**
  * @param  list<LineItem>  $items
  */
-function priceCart(array $items, ?string $coupon = null, CustomerType $type = CustomerType::Regular): App\Pricing\PriceBreakdown
+function priceCart(array $items, ?string $coupon = null, CustomerType $type = CustomerType::Regular): PriceBreakdown
 {
-    return (new PricingEngine())->priceFor(new Cart($items, $type), $coupon);
+    return (new PricingEngine)->priceFor(new Cart($items, $type), $coupon);
 }
 
 it('sums the line items into a subtotal', function () {
@@ -63,4 +64,41 @@ it('gives a VIP customer an extra discount', function () {
     $breakdown = priceCart([new LineItem('Desk', 25000, 1)], null, CustomerType::Vip);
 
     expect($breakdown->discountCents)->toBe(2500);
+});
+
+it('applies a 15% discount in the top volume tier', function () {
+    $breakdown = priceCart([new LineItem('Bed', 150000, 1)]);
+
+    expect($breakdown->discountCents)->toBe(22500);
+});
+
+it('ships large orders for free', function () {
+    $breakdown = priceCart([new LineItem('Bed', 150000, 1)]);
+
+    expect($breakdown->shippingCents)->toBe(0);
+});
+
+it('waives shipping with the FREESHIP coupon', function () {
+    $breakdown = priceCart([new LineItem('Desk', 25000, 1)], 'FREESHIP');
+
+    expect($breakdown->shippingCents)->toBe(0)
+        ->and($breakdown->discountCents)->toBe(1250);
+});
+
+it('ignores an expired coupon', function () {
+    $breakdown = priceCart([new LineItem('Desk', 25000, 1)], 'OLD5');
+
+    expect($breakdown->discountCents)->toBe(1250);
+});
+
+it('stacks the VIP perk with a coupon', function () {
+    $breakdown = priceCart([new LineItem('Desk', 25000, 1)], 'WELCOME10', CustomerType::Vip);
+
+    expect($breakdown->discountCents)->toBe(5000);
+});
+
+it('ignores an unknown coupon code', function () {
+    $breakdown = priceCart([new LineItem('Desk', 25000, 1)], 'BOGUS');
+
+    expect($breakdown->discountCents)->toBe(1250);
 });
