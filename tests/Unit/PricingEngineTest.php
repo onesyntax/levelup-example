@@ -130,3 +130,10 @@ it('switches to free shipping exactly at the threshold', function (int $subtotal
     'just below the threshold' => [99999, 700],
     'exactly at the threshold' => [100000, 0],
 ]);
+
+it('rounds a fractional discount to the nearest cent', function (int $subtotalCents, int $expectedDiscount) {
+    expect(priceCart([new LineItem('X', $subtotalCents, 1)])->discountCents)->toBe($expectedDiscount);
+})->with([
+    'rounds down' => [10004, 500], // 5% of 100.04 = 5.002
+    'rounds up' => [10018, 501],   // 5% of 100.18 = 5.009
+]);

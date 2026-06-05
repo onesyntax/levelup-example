@@ -65,7 +65,7 @@
             "herd coverage ./vendor/bin/pest --mutate"
         ],
         "test:dry": [
-            "@php -d error_reporting=24575 tools/phpcpd.phar app/Pricing --min-lines=5 --min-tokens=25"
+            "php83 tools/phpcpd.phar app/Pricing --min-lines=4 --min-tokens=12 2>/dev/null"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",

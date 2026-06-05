@@ -22,38 +22,30 @@ class PricingEngine
         return new PriceBreakdown($subtotal, $discount, $shipping, $total);
     }
 
-    /**
-     * Cap the total discount at half the subtotal, so the total can never go
-     * below zero and stacked discounts cannot exceed the intended ceiling.
-     */
-    private function clampDiscount(int $discount, int $subtotal): int
-    {
-        $maximum = intdiv($subtotal, 2);
-
-        return min($discount, $maximum);
-    }
-
     private function discountCents(Cart $cart, int $subtotal, ?Coupon $coupon): int
     {
-        $discount = 0;
-
-        $points = $this->volumeRate($subtotal);
-        $amount = $subtotal * $points;
-        $amount = $amount / 100;
-        $cents = (int) round($amount);
-        $discount = $discount + $cents;
+        $discount = $this->percentOff($subtotal, $this->volumeRate($subtotal));
 
         if ($cart->customerType === CustomerType::Vip) {
-            $points = 5;
-            $amount = $subtotal * $points;
-            $amount = $amount / 100;
-            $cents = (int) round($amount);
-            $discount = $discount + $cents;
+            $discount += $this->percentOff($subtotal, 5);
         }
 
-        $discount = $discount + $this->couponDiscountCents($coupon, $subtotal);
+        $discount += $this->couponDiscountCents($coupon, $subtotal);
 
         return $discount;
+    }
+
+    private function couponDiscountCents(?Coupon $coupon, int $subtotal): int
+    {
+        if ($coupon === null) {
+            return 0;
+        }
+
+        return match ($coupon->kind) {
+            CouponKind::Flat => $coupon->value,
+            CouponKind::Percent => $this->percentOff($subtotal, $coupon->value),
+            CouponKind::FreeShipping => 0,
+        };
     }
 
     private function volumeRate(int $subtotal): int
@@ -73,27 +65,6 @@ class PricingEngine
         return 0;
     }
 
-    private function couponDiscountCents(?Coupon $coupon, int $subtotal): int
-    {
-        if ($coupon === null) {
-            return 0;
-        }
-
-        if ($coupon->kind === CouponKind::Flat) {
-            return $coupon->value;
-        }
-
-        if ($coupon->kind === CouponKind::Percent) {
-            $points = $coupon->value;
-            $amount = $subtotal * $points;
-            $amount = $amount / 100;
-
-            return (int) round($amount);
-        }
-
-        return 0;
-    }
-
     private function shippingCents(int $subtotal, ?Coupon $coupon): int
     {
         if ($coupon !== null && $coupon->kind === CouponKind::FreeShipping) {
@@ -105,5 +76,22 @@ class PricingEngine
         }
 
         return 700;
+    }
+
+    /**
+     * Take a whole-percentage amount off a number of cents, rounded to the
+     * nearest cent. The single home for the percent maths that the tier, VIP,
+     * and coupon discounts all share.
+     */
+    private function percentOff(int $subtotal, int $points): int
+    {
+        return (int) round($subtotal * $points / 100);
+    }
+
+    private function clampDiscount(int $discount, int $subtotal): int
+    {
+        $maximum = intdiv($subtotal, 2);
+
+        return min($discount, $maximum);
     }
 }
