@@ -1,0 +1,11 @@
+{
+    "mcpServers": {
+        "laravel-boost": {
+            "command": "/Users/kalpa/Library/Application Support/Herd/bin/php84",
+            "args": [
+                "/Users/kalpa/Code/levelup/artisan",
+                "boost:mcp"
+            ]
+        }
+    }
+}

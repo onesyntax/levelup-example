@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(php /Users/kalpa/Code/levelup/artisan list --format=json)"
+    ]
+  }
+}
