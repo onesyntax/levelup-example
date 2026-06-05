@@ -67,6 +67,12 @@
         "test:dry": [
             "php83 tools/phpcpd.phar app/Pricing --min-lines=4 --min-tokens=12 2>/dev/null"
         ],
+        "test:all": [
+            "@test:acceptance",
+            "@test:crap",
+            "@test:mutate",
+            "@test:dry"
+        ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"
