@@ -1,0 +1,66 @@
+<?php
+
+use App\Pricing\Cart;
+use App\Pricing\CustomerType;
+use App\Pricing\LineItem;
+use App\Pricing\PricingEngine;
+
+/**
+ * @param  list<LineItem>  $items
+ */
+function priceCart(array $items, ?string $coupon = null, CustomerType $type = CustomerType::Regular): App\Pricing\PriceBreakdown
+{
+    return (new PricingEngine())->priceFor(new Cart($items, $type), $coupon);
+}
+
+it('sums the line items into a subtotal', function () {
+    $breakdown = priceCart([
+        new LineItem('Pen', 1000, 2),
+        new LineItem('Pad', 500, 1),
+    ]);
+
+    expect($breakdown->subtotalCents)->toBe(2500);
+});
+
+it('applies no volume discount below the first tier', function () {
+    $breakdown = priceCart([new LineItem('Pen', 5000, 1)]);
+
+    expect($breakdown->discountCents)->toBe(0);
+});
+
+it('applies a 5% discount in the first volume tier', function () {
+    $breakdown = priceCart([new LineItem('Desk', 25000, 1)]);
+
+    expect($breakdown->discountCents)->toBe(1250);
+});
+
+it('applies a 10% discount in the second volume tier', function () {
+    $breakdown = priceCart([new LineItem('Sofa', 60000, 1)]);
+
+    expect($breakdown->discountCents)->toBe(6000);
+});
+
+it('charges flat shipping on a small order', function () {
+    $breakdown = priceCart([new LineItem('Pen', 5000, 1)]);
+
+    expect($breakdown->shippingCents)->toBe(700);
+});
+
+it('stacks a percentage coupon on top of the volume discount', function () {
+    $breakdown = priceCart([new LineItem('Desk', 20000, 1)], 'WELCOME10');
+
+    expect($breakdown->discountCents)->toBe(3000)
+        ->and($breakdown->totalCents)->toBe(17700);
+});
+
+it('applies a flat coupon', function () {
+    $breakdown = priceCart([new LineItem('Desk', 25000, 1)], 'SAVE25');
+
+    expect($breakdown->discountCents)->toBe(3750);
+});
+
+it('gives a VIP customer an extra discount', function () {
+    $breakdown = priceCart([new LineItem('Desk', 25000, 1)], null, CustomerType::Vip);
+
+    expect($breakdown->discountCents)->toBe(2500);
+});
