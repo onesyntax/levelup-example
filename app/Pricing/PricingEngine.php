@@ -12,14 +12,23 @@ class PricingEngine
         $coupon = ($coupon !== null && ! $coupon->isExpired()) ? $coupon : null;
 
         $discount = $this->discountCents($cart, $subtotal, $coupon);
+        $discount = $this->clampDiscount($discount, $subtotal);
         $shipping = $this->shippingCents($subtotal, $coupon);
 
-        // NOTE: the discount is never clamped, so a large flat coupon on a small
-        // cart can push the total below zero, and stacked discounts can exceed
-        // the intended 50% ceiling.
         $total = $subtotal - $discount + $shipping;
 
         return new PriceBreakdown($subtotal, $discount, $shipping, $total);
+    }
+
+    /**
+     * Cap the total discount at half the subtotal, so the total can never go
+     * below zero and stacked discounts cannot exceed the intended ceiling.
+     */
+    private function clampDiscount(int $discount, int $subtotal): int
+    {
+        $maximum = intdiv($subtotal, 2);
+
+        return $discount > $maximum ? $maximum : $discount;
     }
 
     private function discountCents(Cart $cart, int $subtotal, ?Coupon $coupon): int

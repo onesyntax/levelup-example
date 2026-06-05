@@ -102,3 +102,11 @@ it('ignores an unknown coupon code', function () {
 
     expect($breakdown->discountCents)->toBe(1250);
 });
+
+it('caps the discount at half the subtotal', function () {
+    // A $25 flat coupon on a $10 cart would otherwise produce a negative total.
+    $breakdown = priceCart([new LineItem('Pen', 1000, 1)], 'SAVE25');
+
+    expect($breakdown->discountCents)->toBe(500)
+        ->and($breakdown->totalCents)->toBe(1200);
+});
