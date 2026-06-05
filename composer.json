@@ -15,6 +15,7 @@
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
+        "giorgiosironi/eris": "^1.1",
         "laravel/boost": "^2.2",
         "laravel/pail": "^1.2.5",
         "laravel/pao": "^1.0.6",
@@ -54,7 +55,17 @@
             "@php artisan test"
         ],
         "test:crap": [
-            "@php artisan crap:check"
+            "herd coverage ./vendor/bin/pest --coverage-clover=build/clover.xml",
+            "@php artisan crap:check --clover=build/clover.xml --threshold=5"
+        ],
+        "test:acceptance": [
+            "tools/behat/vendor/bin/behat"
+        ],
+        "test:mutate": [
+            "herd coverage ./vendor/bin/pest --mutate"
+        ],
+        "test:dry": [
+            "@php -d error_reporting=24575 tools/phpcpd.phar app/Pricing --min-lines=5 --min-tokens=25"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",

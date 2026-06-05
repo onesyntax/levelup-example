@@ -29,3 +29,4 @@ Thumbs.db
 /build
 /clover.xml
 /crap4j.xml
+/tools/behat/vendor
