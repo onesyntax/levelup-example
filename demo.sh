@@ -54,7 +54,7 @@ ensure_tags(){
     git tag -f "$s" "$(commit_for "$s")" >/dev/null 2>&1
   done
 }
-clean(){ git checkout -- . 2>/dev/null || true; }       # drop demo scaffolding
+clean(){ git checkout -- "$ENGINE" "$TESTS" 2>/dev/null || true; }   # undo red/fix scaffolding only
 # These files are committed on main but absent from the step commits, so a
 # checkout would delete them. Re-materialise them (untracked) after every jump;
 # the running shell already holds an open fd, so the in-flight command is safe.
@@ -147,7 +147,13 @@ cmd_fix(){
   case "$s" in
     step3) at step3; banner "3 CRAP - AFTER (every method <= 5)";  sh_run "composer test:crap" ;;
     step4) at step4; banner "4 Property - AFTER (clamp added)";    sh_run "vendor/bin/pest --filter=Property" ;;
-    step5) at step5; banner "5 Mutation - AFTER (boundary tests)"; sh_run "composer test:mutate" ;;
+    step5)
+      at step5; banner "5 Mutation - AFTER (boundary tests restored)"
+      note "tier & shipping boundary mutants are now KILLED: MSI 76% -> 94%"
+      sh_run "composer test:mutate" || true
+      echo
+      note "the 6 survivors left are ONE rounding line, copy-pasted 3x."
+      note "DRY (step 6) collapses them so two tests reach 100%:  ./demo.sh fix 6" ;;
     step6)
       at step6; banner "6 DRY - AFTER (percentOff extracted)"
       sh_run "composer test:dry"
