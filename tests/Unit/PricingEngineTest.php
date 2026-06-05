@@ -14,6 +14,8 @@ function priceCart(array $items, ?string $coupon = null, CustomerType $type = Cu
     return (new PricingEngine)->priceFor(new Cart($items, $type), $coupon);
 }
 
+mutates(PricingEngine::class);
+
 it('sums the line items into a subtotal', function () {
     $breakdown = priceCart([
         new LineItem('Pen', 1000, 2),
@@ -110,3 +112,21 @@ it('caps the discount at half the subtotal', function () {
     expect($breakdown->discountCents)->toBe(500)
         ->and($breakdown->totalCents)->toBe(1200);
 });
+
+it('applies the exact volume rate at each tier boundary', function (int $subtotalCents, int $expectedDiscount) {
+    expect(priceCart([new LineItem('X', $subtotalCents, 1)])->discountCents)->toBe($expectedDiscount);
+})->with([
+    'just below the 5% tier' => [9999, 0],
+    'exactly at the 5% tier' => [10000, 500],
+    'just below the 10% tier' => [49999, 2500],
+    'exactly at the 10% tier' => [50000, 5000],
+    'just below the 15% tier' => [99999, 10000],
+    'exactly at the 15% tier' => [100000, 15000],
+]);
+
+it('switches to free shipping exactly at the threshold', function (int $subtotalCents, int $expectedShipping) {
+    expect(priceCart([new LineItem('X', $subtotalCents, 1)])->shippingCents)->toBe($expectedShipping);
+})->with([
+    'just below the threshold' => [99999, 700],
+    'exactly at the threshold' => [100000, 0],
+]);

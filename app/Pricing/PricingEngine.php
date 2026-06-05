@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Pricing;
 
 class PricingEngine
@@ -28,7 +30,7 @@ class PricingEngine
     {
         $maximum = intdiv($subtotal, 2);
 
-        return $discount > $maximum ? $maximum : $discount;
+        return min($discount, $maximum);
     }
 
     private function discountCents(Cart $cart, int $subtotal, ?Coupon $coupon): int
